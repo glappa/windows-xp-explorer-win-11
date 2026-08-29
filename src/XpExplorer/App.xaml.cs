@@ -27,9 +27,24 @@ namespace XpExplorer
 
             AppSettings.Load();
 
+            // --win-e=on and --win-e=off do the same as the switch in the Extras menu
+            // and then stop, so an installer or a script can set it without a window.
+            string winE = e.Args.FirstOrDefault(
+                a => a.StartsWith("--win-e=", StringComparison.OrdinalIgnoreCase));
+            if (winE != null)
+            {
+                SwitchWinEKey(winE.Substring("--win-e=".Length));
+                Shutdown();
+                return;
+            }
+
             RetroBar = new RetroBarBridge();
             RetroBar.Changed += OnRetroBarChanged;
             RetroBar.Watch();
+
+            // Moving or rebuilding the program would leave a Windows+E entry
+            // pointing at a file that is gone.
+            WinEKey.Repair();
 
             Lang.Apply(AppSettings.Instance.Language, RetroBar.Language);
             ThemeManager.Apply(ActiveThemeName());
@@ -82,6 +97,23 @@ namespace XpExplorer
             catch { }
 
             return Navigator.Resolve(argument) ?? Places.Home;
+        }
+
+        /// <summary>
+        /// Sets or clears the Windows+E entry from the command line, and says on the
+        /// console what happened, since there is no window to say it in.
+        /// </summary>
+        private static void SwitchWinEKey(string wanted)
+        {
+            bool on = wanted.Equals("on", StringComparison.OrdinalIgnoreCase)
+                      || wanted == "1"
+                      || wanted.Equals("true", StringComparison.OrdinalIgnoreCase);
+
+            bool done = on ? WinEKey.Set(out string error) : WinEKey.Clear(out error);
+
+            if (!done)
+                MessageBox.Show(Lang.Format("WinEKeyFailed", error), "XP Explorer",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         /// <summary>Passes a place we cannot show on to the Windows Explorer.</summary>

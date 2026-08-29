@@ -174,7 +174,7 @@ namespace XpExplorer.Services
         }
 
         /// <summary>The registered description of a file type, e.g. "Textdokument".</summary>
-        private static string TypeOf(string extension)
+        public static string TypeOf(string extension)
         {
             if (string.IsNullOrEmpty(extension)) return Lang.T("File");
 

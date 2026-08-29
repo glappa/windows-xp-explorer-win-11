@@ -84,6 +84,30 @@
             </Grid>
         </DataTemplate>
 
+        <!-- details, in a list of search hits: one column more, for the folder -->
+        <DataTemplate x:Key="SearchDetailsTemplate">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="80" />
+                    <ColumnDefinition Width="190" />
+                    <ColumnDefinition Width="110" />
+                    <ColumnDefinition Width="120" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal">
+                    <Image Width="16" Height="16" Margin="1,0,4,0" Source="{Binding Icon}"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding SizeText}" TextAlignment="Right"
+                           Margin="0,0,10,0" />
+                <TextBlock Grid.Column="2" Text="{Binding Location}"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="3" Text="{Binding TypeName}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="4" Text="{Binding ModifiedText}" />
+            </Grid>
+        </DataTemplate>
+
         <ItemsPanelTemplate x:Key="TilesPanel">
             <WrapPanel Orientation="Horizontal" />
         </ItemsPanelTemplate>
@@ -332,6 +356,28 @@
                                                Margin="0,0,10,0" />
                                     <TextBlock x:Name="HeadType" Grid.Column="2" />
                                     <TextBlock x:Name="HeadModified" Grid.Column="3" />
+                                </Grid>
+                            </Border>
+
+                            <!-- the same headings, with "In Ordner" between them -->
+                            <Border x:Name="SearchColumnHeader" Grid.Row="0" Visibility="Collapsed"
+                                    Background="{DynamicResource ColumnHeaderBackground}"
+                                    BorderBrush="{DynamicResource ColumnHeaderBorder}"
+                                    BorderThickness="0,0,0,1" Padding="4,3">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="80" />
+                                        <ColumnDefinition Width="190" />
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="120" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="HeadName2" Margin="2,0,0,0" />
+                                    <TextBlock x:Name="HeadSize2" Grid.Column="1" TextAlignment="Right"
+                                               Margin="0,0,10,0" />
+                                    <TextBlock x:Name="HeadLocation" Grid.Column="2" />
+                                    <TextBlock x:Name="HeadType2" Grid.Column="3" />
+                                    <TextBlock x:Name="HeadModified2" Grid.Column="4" />
                                 </Grid>
                             </Border>
 

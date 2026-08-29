@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Threading;
 using System.Windows.Media.Imaging;
 using XpExplorer.Services;
 
@@ -24,6 +26,30 @@ namespace XpExplorer.Model
 
         /// <summary>Why the folder is empty, when it is not simply empty.</summary>
         public string Error { get; set; }
+
+        // ---- the search panel, which every tab keeps for itself
+
+        /// <summary>The task pane is showing the search panel rather than the tasks.</summary>
+        public bool Searching { get; set; }
+
+        /// <summary>Hits so far. Filled while the search runs, so the list grows live.</summary>
+        public ObservableCollection<ShellEntry> Results { get; set; }
+
+        /// <summary>What was typed, kept so it is still there on the way back.</summary>
+        public string NameQuery { get; set; } = "";
+        public string TextQuery { get; set; } = "";
+        public string Scope { get; set; }
+
+        /// <summary>Set while a search is running, and used to call it off.</summary>
+        public CancellationTokenSource Cancel { get; set; }
+
+        public bool IsRunning => Cancel != null && !Cancel.IsCancellationRequested;
+
+        /// <summary>True once a search has been started here, for the empty note.</summary>
+        public bool Searched { get; set; }
+
+        /// <summary>What the status bar says while searching.</summary>
+        public string SearchStatus { get; set; } = "";
 
         public string Title
         {

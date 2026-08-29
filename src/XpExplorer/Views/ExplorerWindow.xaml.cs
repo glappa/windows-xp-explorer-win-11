@@ -4,6 +4,8 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -21,6 +23,12 @@ namespace XpExplorer.Views
         private FolderTab _tab;
         private ShellContextMenu _shellMenu;
         private IntPtr _handle;
+
+        // The search panel builds itself into the task pane, so its boxes are only
+        // reachable through the references kept here.
+        private TextBox _searchName;
+        private TextBox _searchText;
+        private ComboBox _searchScope;
 
         /// <summary>The trail of whichever tab is in front.</summary>
         private Navigator Nav => _tab.Nav;
@@ -68,6 +76,12 @@ namespace XpExplorer.Views
             AddressLabel.Text = Lang.T("Address");
             GoLabel.Text = Lang.T("Go");
 
+            HeadName2.Text = HeadName.Text = Lang.T("ColumnName");
+            HeadSize2.Text = Lang.T("ColumnSize");
+            HeadType2.Text = Lang.T("ColumnType");
+            HeadModified2.Text = Lang.T("ColumnModified");
+            HeadLocation.Text = Lang.T("ColumnLocation");
+
             HeadName.Text = Lang.T("ColumnName");
             HeadSize.Text = Lang.T("ColumnSize");
             HeadType.Text = Lang.T("ColumnType");
@@ -95,6 +109,14 @@ namespace XpExplorer.Views
         /// <summary>A tab went somewhere: read it, and redraw if it is the one in front.</summary>
         private void OnTabMoved(FolderTab tab)
         {
+            // Going somewhere puts the folder back in view, the way it always did.
+            if (tab.Searching)
+            {
+                StopSearch(tab);
+                tab.Searching = false;
+                tab.Results = null;
+            }
+
             ReadFolder(tab);
             if (tab == _tab) Show(tab);
         }
@@ -115,6 +137,8 @@ namespace XpExplorer.Views
         private void CloseTab(FolderTab tab)
         {
             if (tab == null || !_tabs.Contains(tab)) return;
+
+            StopSearch(tab);
 
             if (_tabs.Count == 1) { Close(); return; }
 
@@ -233,10 +257,10 @@ namespace XpExplorer.Views
             if (location == null) return;
 
             ApplyViewMode();
-            Entries.ItemsSource = tab.Entries;
 
-            Title = tab.Title;
-            TitleText.Text = tab.Title;
+            Entries.ItemsSource = tab.Searching ? (System.Collections.IEnumerable)tab.Results : tab.Entries;
+
+            Title = TitleText.Text = tab.Searching ? Lang.T("SearchResults") : tab.Title;
             TitleIcon.Source = tab.Icon;
             AddressIcon.Source = tab.Icon;
             AddressBox.Text = FolderReader.IsMyComputer(location) ? tab.Title : location;
@@ -247,8 +271,18 @@ namespace XpExplorer.Views
             BackImage.Source = (ImageSource)FindResource(tab.Nav.CanGoBack ? "BackIcon" : "BackIconDisabled");
             ForwardImage.Source = (ImageSource)FindResource(tab.Nav.CanGoForward ? "ForwardIcon" : "ForwardIconDisabled");
 
-            EmptyNote.Text = tab.Error ?? Lang.T("FolderEmpty");
-            EmptyNote.Visibility = tab.Entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (tab.Searching)
+            {
+                EmptyNote.Text = Lang.T("SearchNothing");
+                EmptyNote.Visibility = tab.Searched && !tab.IsRunning && tab.Results.Count == 0
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            }
+            else
+            {
+                EmptyNote.Text = tab.Error ?? Lang.T("FolderEmpty");
+                EmptyNote.Visibility = tab.Entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
 
             RestoreSelection(tab);
             BuildCards();
@@ -259,9 +293,16 @@ namespace XpExplorer.Views
         {
             bool details = string.Equals(AppSettings.Instance.ViewMode, "Details", StringComparison.OrdinalIgnoreCase);
 
-            Entries.ItemTemplate = (DataTemplate)FindResource(details ? "DetailsTemplate" : "TileTemplate");
+            // A list of hits carries the folder each one came out of, which needs a
+            // column of its own and therefore a second set of headings.
+            bool searching = _tab != null && _tab.Searching;
+
+            Entries.ItemTemplate = (DataTemplate)FindResource(
+                !details ? "TileTemplate" : searching ? "SearchDetailsTemplate" : "DetailsTemplate");
             Entries.ItemsPanel = (ItemsPanelTemplate)FindResource(details ? "RowsPanel" : "TilesPanel");
-            ColumnHeader.Visibility = details ? Visibility.Visible : Visibility.Collapsed;
+
+            ColumnHeader.Visibility = details && !searching ? Visibility.Visible : Visibility.Collapsed;
+            SearchColumnHeader.Visibility = details && searching ? Visibility.Visible : Visibility.Collapsed;
 
             // Both views wrap or trim inside the viewport, so nothing scrolls sideways.
             ScrollViewer.SetHorizontalScrollBarVisibility(Entries, ScrollBarVisibility.Disabled);
@@ -269,6 +310,13 @@ namespace XpExplorer.Views
 
         private void UpdateStatus()
         {
+            if (_tab != null && _tab.Searching)
+            {
+                StatusLeft.Text = _tab.SearchStatus;
+                StatusRight.Text = "";
+                return;
+            }
+
             int selected = Entries.SelectedItems.Count;
 
             StatusLeft.Text = selected > 1
@@ -295,6 +343,12 @@ namespace XpExplorer.Views
         private void BuildCards()
         {
             Cards.Children.Clear();
+
+            if (_tab != null && _tab.Searching)
+            {
+                BuildSearchCard();
+                return;
+            }
 
             var tasks = new StackPanel();
             var selection = Entries.SelectedItems.OfType<ShellEntry>().ToList();
@@ -420,6 +474,224 @@ namespace XpExplorer.Views
         {
             if ((sender as FrameworkElement)?.DataContext is ShellEntry entry)
                 Nav.Go(entry.ParsingName);
+        }
+
+        // ---------------------------------------------------------------- searching
+
+        /// <summary>
+        /// The task pane turns into the search panel and back, which is what the
+        /// magnifying glass in the toolbar did before it started opening a separate
+        /// program.
+        /// </summary>
+        private void ToggleSearch()
+        {
+            if (_tab == null) return;
+
+            if (_tab.Searching)
+            {
+                EndSearch(_tab);
+                return;
+            }
+
+            _tab.Searching = true;
+            _tab.Searched = false;
+            _tab.Results = new ObservableCollection<ShellEntry>();
+            _tab.Scope = _tab.Nav.Current;
+            _tab.SearchStatus = Lang.T("SearchReady");
+
+            Show(_tab);
+            _searchName?.Focus();
+        }
+
+        private void EndSearch(FolderTab tab)
+        {
+            StopSearch(tab);
+            tab.Searching = false;
+            tab.Results = null;
+            if (tab == _tab) Show(tab);
+        }
+
+        private static void StopSearch(FolderTab tab)
+        {
+            if (tab?.Cancel == null) return;
+            try { tab.Cancel.Cancel(); } catch { }
+        }
+
+        private void StartSearch()
+        {
+            var tab = _tab;
+            if (tab == null) return;
+
+            StopSearch(tab);
+
+            tab.NameQuery = _searchName?.Text ?? "";
+            tab.TextQuery = _searchText?.Text ?? "";
+            tab.Scope = (_searchScope?.SelectedItem as ComboBoxItem)?.Tag as string ?? tab.Nav.Current;
+            tab.Results = new ObservableCollection<ShellEntry>();
+            tab.Searched = true;
+            tab.SearchStatus = Lang.Format("SearchRunning", 0);
+
+            var cancel = new CancellationTokenSource();
+            tab.Cancel = cancel;
+
+            Entries.ItemsSource = tab.Results;
+            EmptyNote.Visibility = Visibility.Collapsed;
+            UpdateStatus();
+            BuildCards();
+
+            var query = new FolderSearch.Query
+            {
+                Root = tab.Scope,
+                Name = tab.NameQuery,
+                Contains = tab.TextQuery
+            };
+
+            var progress = new Progress<FolderSearch.Report>(report => OnSearchProgress(tab, cancel, report));
+
+            FolderSearch.RunAsync(query, progress, cancel.Token)
+                .ContinueWith(_ => FinishSearch(tab, cancel),
+                    TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        private void OnSearchProgress(FolderTab tab, CancellationTokenSource cancel, FolderSearch.Report report)
+        {
+            // An older search whose last findings are still trickling in.
+            if (tab.Cancel != cancel || tab.Results == null) return;
+
+            foreach (var entry in report.Found) tab.Results.Add(entry);
+
+            tab.SearchStatus = Lang.Format("SearchRunning", tab.Results.Count);
+            if (tab == _tab) UpdateStatus();
+        }
+
+        private void FinishSearch(FolderTab tab, CancellationTokenSource cancel)
+        {
+            if (tab.Cancel != cancel) return;
+
+            bool stopped = cancel.IsCancellationRequested;
+            tab.Cancel = null;
+            cancel.Dispose();
+
+            int count = tab.Results?.Count ?? 0;
+            tab.SearchStatus =
+                stopped ? Lang.Format("SearchStopped", count)
+                : count >= FolderSearch.ResultLimit ? Lang.Format("SearchLimit", count)
+                : Lang.Format("SearchDone", count);
+
+            if (tab != _tab) return;
+
+            UpdateStatus();
+            BuildCards();
+            EmptyNote.Visibility = count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        /// <summary>The panel itself: two boxes, a place to look, and one button.</summary>
+        private void BuildSearchCard()
+        {
+            var panel = new StackPanel();
+
+            panel.Children.Add(PaneLabel(Lang.T("SearchByName")));
+            _searchName = SearchBox(_tab.NameQuery);
+            panel.Children.Add(_searchName);
+
+            panel.Children.Add(PaneLabel(Lang.T("SearchByText")));
+            _searchText = SearchBox(_tab.TextQuery);
+            panel.Children.Add(_searchText);
+
+            panel.Children.Add(PaneLabel(Lang.T("SearchIn")));
+            _searchScope = new ComboBox
+            {
+                Margin = new Thickness(0, 0, 0, 10),
+                FontSize = (double)FindResource("SmallFontSize")
+            };
+            foreach (var (name, path) in ScopeChoices())
+            {
+                var item = new ComboBoxItem { Content = name, Tag = path };
+                _searchScope.Items.Add(item);
+                if (string.Equals(path, _tab.Scope, StringComparison.OrdinalIgnoreCase))
+                    _searchScope.SelectedItem = item;
+            }
+            if (_searchScope.SelectedItem == null && _searchScope.Items.Count > 0)
+                _searchScope.SelectedIndex = 0;
+            panel.Children.Add(_searchScope);
+
+            bool running = _tab.IsRunning;
+            var button = new Button
+            {
+                Content = Lang.T(running ? "SearchStop" : "SearchStart"),
+                Padding = new Thickness(14, 2, 14, 2),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 0, 0, 8),
+                FontSize = (double)FindResource("SmallFontSize")
+            };
+            button.Click += (_, __) => { if (_tab.IsRunning) StopSearch(_tab); else StartSearch(); };
+            panel.Children.Add(button);
+
+            panel.Children.Add(new TextBlock
+            {
+                Text = Lang.T("SearchHint"),
+                FontSize = (double)FindResource("SmallFontSize"),
+                TextWrapping = TextWrapping.Wrap,
+                Opacity = 0.75,
+                Margin = new Thickness(0, 0, 0, 6),
+                Foreground = (Brush)FindResource("CardForeground")
+            });
+
+            panel.Children.Add(TaskLink(Lang.T("SearchBack"), () => EndSearch(_tab)));
+
+            AddCard(Lang.T("SearchCompanion"), panel);
+        }
+
+        private TextBlock PaneLabel(string text) => new TextBlock
+        {
+            Text = text,
+            FontSize = (double)FindResource("SmallFontSize"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 2),
+            Foreground = (Brush)FindResource("CardForeground")
+        };
+
+        private TextBox SearchBox(string text)
+        {
+            var box = new TextBox
+            {
+                Text = text ?? "",
+                Margin = new Thickness(0, 0, 0, 8),
+                Padding = new Thickness(2, 1, 2, 1),
+                FontSize = (double)FindResource("SmallFontSize")
+            };
+
+            // Enter searches, the way it does in every box of this kind.
+            box.KeyDown += (_, e) =>
+            {
+                if (e.Key != Key.Enter) return;
+                StartSearch();
+                e.Handled = true;
+            };
+
+            return box;
+        }
+
+        /// <summary>Where the search may start: here, the drive list, and the usual places.</summary>
+        private List<(string Name, string Path)> ScopeChoices()
+        {
+            var list = new List<(string, string)>();
+
+            string here = _tab.Nav.Current;
+            if (here != null) list.Add((FolderReader.DisplayName(here), here));
+
+            void Add(string name, string path)
+            {
+                if (string.IsNullOrEmpty(path)) return;
+                if (list.Any(c => string.Equals(c.Item2, path, StringComparison.OrdinalIgnoreCase))) return;
+                list.Add((name, path));
+            }
+
+            Add(Lang.T("MyComputer"), FolderReader.MyComputer);
+            Add(Lang.T("MyDocuments"), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+            Add(Lang.T("Desktop"), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+
+            return list.Select(c => (Name: c.Item1, Path: c.Item2)).ToList();
         }
 
         // ---------------------------------------------------------------- opening
@@ -608,6 +880,11 @@ namespace XpExplorer.Views
                         e.Handled = true;
                         return;
 
+                    case Key.F:
+                        ToggleSearch();
+                        e.Handled = true;
+                        return;
+
                     case Key.L:
                         AddressBox.SelectAll();
                         AddressBox.Focus();
@@ -626,7 +903,8 @@ namespace XpExplorer.Views
                 return;
             }
 
-            if (e.Key == Key.F5) { Load(); e.Handled = true; }
+            if (e.Key == Key.F3) { ToggleSearch(); e.Handled = true; }
+            else if (e.Key == Key.F5) { Load(); e.Handled = true; }
             else if (e.Key == Key.F4) { AddressBox.SelectAll(); AddressBox.Focus(); e.Handled = true; }
             else if (e.Key == Key.System && e.SystemKey == Key.Left) { Nav.Back(); e.Handled = true; }
             else if (e.Key == Key.System && e.SystemKey == Key.Right) { Nav.Forward(); e.Handled = true; }
@@ -756,11 +1034,7 @@ namespace XpExplorer.Views
             Nav.Go(target);
         }
 
-        private void OnSearch(object sender, RoutedEventArgs e)
-        {
-            try { Process.Start(new ProcessStartInfo("search-ms:") { UseShellExecute = true }); }
-            catch { }
-        }
+        private void OnSearch(object sender, RoutedEventArgs e) => ToggleSearch();
 
         private void OnFileMenu(object sender, RoutedEventArgs e) =>
             ShowMenu((FrameworkElement)sender,
@@ -808,9 +1082,30 @@ namespace XpExplorer.Views
             ShowMenu((FrameworkElement)sender, items);
         }
 
-        private void OnToolsMenu(object sender, RoutedEventArgs e) =>
+        private void OnToolsMenu(object sender, RoutedEventArgs e)
+        {
+            var winE = Command(Lang.T("WinEKeyItem"), ToggleWinEKey);
+            winE.IsCheckable = true;
+            winE.IsChecked = WinEKey.IsSet;
+
             ShowMenu((FrameworkElement)sender,
-                Command(Lang.T("Search"), () => OnSearch(sender, e)));
+                Command(Lang.T("SearchCompanion"), ToggleSearch),
+                winE);
+        }
+
+        /// <summary>
+        /// Hands Windows+E over to this window, or gives it back. The entry sits under
+        /// this account only; nothing Windows ships is touched.
+        /// </summary>
+        private void ToggleWinEKey()
+        {
+            string error;
+            bool done = WinEKey.IsSet ? WinEKey.Clear(out error) : WinEKey.Set(out error);
+
+            if (!done)
+                MessageBox.Show(this, Lang.Format("WinEKeyFailed", error), Lang.T("WinEKeyItem"),
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
 
         private void OnHelpMenu(object sender, RoutedEventArgs e)
         {
@@ -866,6 +1161,8 @@ namespace XpExplorer.Views
                 AppSettings.Instance.WindowHeight = Height;
                 AppSettings.Instance.Save();
             }
+
+            foreach (var tab in _tabs) StopSearch(tab);
 
             _shellMenu?.Dispose();
             base.OnClosing(e);

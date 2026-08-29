@@ -35,6 +35,9 @@ namespace XpExplorer.Model
         /// <summary>"Dateiordner", "Textdokument", "Lokaler Datenträger" …</summary>
         public string TypeName { get; set; }
 
+        /// <summary>Which folder a search hit came out of. Empty in a plain listing.</summary>
+        public string Location { get; set; }
+
         /// <summary>Free and total bytes, for drives.</summary>
         public long FreeBytes { get; set; }
         public long TotalBytes { get; set; }
@@ -47,7 +50,7 @@ namespace XpExplorer.Model
             Modified == default ? "" : Modified.ToString("dd.MM.yyyy HH:mm");
 
         /// <summary>The grey second line under the name in tiles view.</summary>
-        public string Subtitle => Kind switch
+        public string Subtitle => !string.IsNullOrEmpty(Location) ? Location : Kind switch
         {
             EntryKind.File => FormatSize(Size),
             EntryKind.Drive when TotalBytes > 0 => $"{FormatSize(FreeBytes)} frei von {FormatSize(TotalBytes)}",

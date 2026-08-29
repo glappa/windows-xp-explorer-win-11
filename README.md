@@ -27,6 +27,11 @@ und die Statusleiste unten.
   Griff unten rechts, und maximiert bis an die Taskleiste statt darüber.
 * **Zwei Ansichten** – Kacheln (Symbol, Name, zweite Zeile) und Details (Name, Größe,
   Typ, Geändert am).
+* **Eine eigene Suche**, kein Umweg über die Windows-Suche. Der Aufgabenbereich wird
+  zum Suchfeld, so wie damals: Name (auch `*.txt` oder `brief?.doc`), ein Wort im
+  Dateiinhalt, und wo gesucht werden soll. Treffer erscheinen einzeln, während noch
+  gesucht wird, mit der Spalte „In Ordner"; die Statusleiste zählt mit. Anhalten geht
+  jederzeit, F3 oder Strg+F öffnet und schließt das Feld.
 * **Der Aufgabenbereich** mit den drei Karten: Datei- und Ordneraufgaben, Andere Orte,
   Details. Die Aufgaben richten sich nach der Auswahl, so wie damals.
 * **Das echte Explorer-Kontextmenü** auf jedem Eintrag – Öffnen, Senden an ▸,
@@ -36,6 +41,8 @@ und die Statusleiste unten.
 * **Anlegen, Umbenennen, Löschen** – gelöscht wird in den Papierkorb, nicht endgültig.
 * **Arbeitsplatz** mit den Laufwerken samt freiem und belegtem Speicher.
 * **Echte Symbole** vom Shell, in der Auflösung, die Windows liefert.
+
+![Die Suche, während sie läuft](docs/suche.png)
 
 ## Zusammenspiel mit den anderen beiden
 
@@ -49,6 +56,31 @@ und die Statusleiste unten.
   `shell:Personal` und Verwandte werden verstanden; was kein Ordner auf der Platte
   ist – die Systemsteuerung etwa – geht an den Windows-Explorer weiter. Mehrere
   Pfade hintereinander öffnen je eine Registerkarte.
+
+## Windows+E
+
+Windows+E und der Ordner-Knopf in der Taskleiste gehen beide über ein einziges Verb in
+der Registrierung: `opennewwindow` an der Klasse, die für das Dateifenster steht. Steht
+dieses Verb unter `HKEY_CURRENT_USER`, gilt es vor dem, was Windows mitbringt.
+
+**Extras → „Windows+E öffnet dieses Fenster"** setzt genau diesen einen Eintrag – für
+dieses Konto, nicht für den Rechner, und ohne an irgendetwas zu rühren, was Windows
+gehört. Der Haken wieder heraus entfernt ihn, und Windows+E gehört wieder Windows.
+Ohne Fenster geht es auch:
+
+```bash
+XpExplorer.exe --win-e=on
+```
+
+```bash
+XpExplorer.exe --win-e=off
+```
+
+Windows+E landet dann im Arbeitsplatz, so wie es das unter XP immer tat.
+
+Ein Haken: der Eintrag zeigt auf die Datei, die ihn gesetzt hat. Wandert das Programm
+später woanders hin, muss der Schalter dort einmal neu gesetzt werden – solange die
+alte Datei noch existiert, holt das Programm das beim nächsten Start von selbst nach.
 
 ## Installation
 
@@ -95,6 +127,10 @@ Das hier ist ein Dateifenster, kein vollständiger Ersatz für den Explorer:
 * Virtuelle Ordner außer „Arbeitsplatz" (Systemsteuerung, Netzwerkumgebung) werden an
   den Windows-Explorer weitergereicht.
 * Die Bildlaufleisten sind die von WPF, nicht die von XP.
+* Die Suche geht den Ordnerbaum selbst durch und benutzt den Windows-Suchindex nicht.
+  Auf einer großen Platte dauert das entsprechend – dafür findet sie auch auf
+  Netzlaufwerken und in allem, was gar nicht erfasst ist. Bei 10 000 Treffern hört sie
+  auf, und Dateien über 16 MB werden nicht nach Text durchsucht.
 
 ## Fahrplan
 
@@ -117,7 +153,10 @@ arrows, address bar, the blue task pane with its three cards, and a status bar.
 Navigation, tiles and details views, the real Explorer context menu, new folder,
 rename and delete to the Recycle Bin. Tabs in the style of the old dialogs, each with
 its own history, and a window that resizes from every edge and maximises to the work
-area rather than over the taskbar.
+area rather than over the taskbar. Its own search, too — the task pane becomes the
+search panel, hits stream in with the folder they came from, and it walks the tree
+itself rather than asking the Windows index. Extras can point Windows+E at this window
+by way of one per-user registry entry, and take it back out again.
 
 Sizes and colours are measured off a faithful recreation of the shell rather than
 approximated — the title bar's thirteen gradient stops, the 180 pixel task pane with
