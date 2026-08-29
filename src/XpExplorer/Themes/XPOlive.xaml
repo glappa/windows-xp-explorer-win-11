@@ -1,0 +1,130 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!--
+        Windows XP Luna, olive green. Same measured geometry and stops as the blue
+        theme, carried over to Luna's olive hue.
+    -->
+
+    <FontFamily x:Key="UiFontFamily">Tahoma</FontFamily>
+    <sys:Double x:Key="UiFontSize">11</sys:Double>
+    <sys:Double x:Key="SmallFontSize">10</sys:Double>
+
+    <sys:Double x:Key="TitleBarHeight">28</sys:Double>
+    <CornerRadius x:Key="WindowCornerRadius">8,8,0,0</CornerRadius>
+    <sys:Double x:Key="TaskPaneWidth">180</sys:Double>
+
+    <!-- ============ window frame ============ -->
+    <LinearGradientBrush x:Key="TitleBarBackground" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FFA8BB86" Offset="0" />
+        <GradientStop Color="#FFA9BA8B" Offset="0.03" />
+        <GradientStop Color="#FFB4C49A" Offset="0.06" />
+        <GradientStop Color="#FFB6C59C" Offset="0.08" />
+        <GradientStop Color="#FFABBC8D" Offset="0.14" />
+        <GradientStop Color="#FFA7B989" Offset="0.17" />
+        <GradientStop Color="#FFA4B586" Offset="0.25" />
+        <GradientStop Color="#FFA6B888" Offset="0.56" />
+        <GradientStop Color="#FFAEC08E" Offset="0.81" />
+        <GradientStop Color="#FFACBE8D" Offset="0.89" />
+        <GradientStop Color="#FFA6B888" Offset="0.94" />
+        <GradientStop Color="#FFA5B687" Offset="0.97" />
+        <GradientStop Color="#FFBBC5A9" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="TitleEdgeLeft" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#4D7E9A4E" Offset="0" />
+        <GradientStop Color="#007E9A4E" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="TitleEdgeRight" StartPoint="1,0" EndPoint="0,0">
+        <GradientStop Color="#667E9A4E" Offset="0" />
+        <GradientStop Color="#007E9A4E" Offset="1" />
+    </LinearGradientBrush>
+
+    <SolidColorBrush x:Key="TitleForeground" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="FrameBrush" Color="#FFA7B989" />
+
+    <RadialGradientBrush x:Key="WindowButtonBrush" GradientOrigin="0.9,0.9" Center="0.9,0.9"
+                         RadiusX="1.1" RadiusY="1.1">
+        <GradientStop Color="#FF779640" Offset="0" />
+        <GradientStop Color="#FF7A9351" Offset="0.55" />
+        <GradientStop Color="#FF92AC65" Offset="0.7" />
+        <GradientStop Color="#FFBDCAA5" Offset="0.9" />
+        <GradientStop Color="#FFFFFFFF" Offset="1" />
+    </RadialGradientBrush>
+
+    <RadialGradientBrush x:Key="CloseButtonBrush" GradientOrigin="0.9,0.9" Center="0.9,0.9"
+                         RadiusX="1.1" RadiusY="1.1">
+        <GradientStop Color="#FFCC4600" Offset="0" />
+        <GradientStop Color="#FFDC6527" Offset="0.55" />
+        <GradientStop Color="#FFCD7546" Offset="0.7" />
+        <GradientStop Color="#FFFFCCB2" Offset="0.9" />
+        <GradientStop Color="#FFFFFFFF" Offset="1" />
+    </RadialGradientBrush>
+
+    <!-- ============ bands: menu, toolbar, address, status ============ -->
+    <SolidColorBrush x:Key="BandBackground" Color="#FFF1F1F1" />
+    <SolidColorBrush x:Key="BandSeparator" Color="#B3FFFFFF" />
+    <SolidColorBrush x:Key="BandForeground" Color="#FF000000" />
+    <SolidColorBrush x:Key="BandMutedForeground" Color="#80000000" />
+    <SolidColorBrush x:Key="AddressBoxBorder" Color="#99B6CE8D" />
+    <SolidColorBrush x:Key="AddressBoxBackground" Color="#FFFFFFFF" />
+
+    <!-- ============ task pane ============ -->
+    <LinearGradientBrush x:Key="TaskPaneBackground" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FFB4CC89" Offset="0" />
+        <GradientStop Color="#FF879E5F" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="CardHeaderBackground" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#FFE7EFD9" Offset="0" />
+        <GradientStop Color="#FFE7EFD9" Offset="0.3" />
+        <GradientStop Color="#FFC9DBAA" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="CardBodyBackground" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#FFCCDBB2" Offset="0" />
+        <GradientStop Color="#FFC5D6A7" Offset="0.5" />
+        <GradientStop Color="#FFCCDBB2" Offset="1" />
+    </LinearGradientBrush>
+
+    <SolidColorBrush x:Key="CardForeground" Color="#FF45542A" />
+    <SolidColorBrush x:Key="CardLinkHover" Color="#FF96B85A" />
+
+    <!-- ============ file list ============ -->
+    <SolidColorBrush x:Key="ListBackground" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="ListForeground" Color="#FF000000" />
+    <SolidColorBrush x:Key="ListSelection" Color="#FF788C56" />
+    <SolidColorBrush x:Key="ListSelectionForeground" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="ListHover" Color="#FFDBE4CA" />
+    <SolidColorBrush x:Key="ListMutedForeground" Color="#FF6D6D6D" />
+    <SolidColorBrush x:Key="ColumnHeaderBackground" Color="#FFF1F1F1" />
+    <SolidColorBrush x:Key="ColumnHeaderBorder" Color="#FFC5C5C5" />
+
+    <LinearGradientBrush x:Key="HeadingUnderline" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#FFB2CB86" Offset="0" />
+        <GradientStop Color="#FFFFFFFF" Offset="1" />
+    </LinearGradientBrush>
+
+    <!-- ============ tab strip ============ -->
+    <LinearGradientBrush x:Key="TabStripBackground" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FFF0F0E4" Offset="0" />
+        <GradientStop Color="#FFD8DCC0" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="TabBackground" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FFFDFDF6" Offset="0" />
+        <GradientStop Color="#FFE7EBD5" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="TabHoverBackground" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FFFFFFFF" Offset="0" />
+        <GradientStop Color="#FFF1F4E4" Offset="1" />
+    </LinearGradientBrush>
+
+    <SolidColorBrush x:Key="TabActiveBackground" Color="#FFF1F1F1" />
+    <SolidColorBrush x:Key="TabBorder" Color="#FF8A9A6B" />
+    <SolidColorBrush x:Key="TabForeground" Color="#FF1A1A1A" />
+    <SolidColorBrush x:Key="TabMutedForeground" Color="#B3000000" />
+
+</ResourceDictionary>
