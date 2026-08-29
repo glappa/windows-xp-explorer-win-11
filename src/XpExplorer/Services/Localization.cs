@@ -59,6 +59,10 @@ namespace XpExplorer.Services
 
             ["ViewTiles"] = "Kacheln",
             ["ColumnLocation"] = "In Ordner",
+            ["Folders"] = "Ordner",
+            ["Downloads"] = "Downloads",
+            ["DriveAdded"] = "Neues Laufwerk: {0}",
+            ["DriveRemoved"] = "Laufwerk entfernt",
             ["SearchCompanion"] = "Suchen",
             ["SearchByName"] = "Gesamter oder Teil des Dateinamens:",
             ["SearchByText"] = "Ein Wort oder ein Satz in der Datei:",
@@ -148,6 +152,10 @@ namespace XpExplorer.Services
 
             ["ViewTiles"] = "Tiles",
             ["ColumnLocation"] = "In Folder",
+            ["Folders"] = "Folders",
+            ["Downloads"] = "Downloads",
+            ["DriveAdded"] = "New drive: {0}",
+            ["DriveRemoved"] = "Drive removed",
             ["SearchCompanion"] = "Search",
             ["SearchByName"] = "All or part of the file name:",
             ["SearchByText"] = "A word or phrase in the file:",

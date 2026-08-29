@@ -28,6 +28,20 @@ namespace XpExplorer.Interop
         private static readonly Dictionary<string, BitmapSource> Cache =
             new Dictionary<string, BitmapSource>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>
+        /// What is already in hand, or null. Asking the shell can take a moment, and
+        /// a window that is still opening should not wait for it.
+        /// </summary>
+        public static BitmapSource Cached(string parsingName, int size)
+        {
+            if (string.IsNullOrWhiteSpace(parsingName)) return null;
+
+            lock (Gate)
+            {
+                return Cache.TryGetValue(size + "|" + parsingName, out var cached) ? cached : null;
+            }
+        }
+
         public static BitmapSource Get(string parsingName, int size)
         {
             if (string.IsNullOrWhiteSpace(parsingName)) return null;

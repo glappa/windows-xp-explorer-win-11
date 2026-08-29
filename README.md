@@ -32,6 +32,16 @@ und die Statusleiste unten.
   Dateiinhalt, und wo gesucht werden soll. Treffer erscheinen einzeln, während noch
   gesucht wird, mit der Spalte „In Ordner"; die Statusleiste zählt mit. Anhalten geht
   jederzeit, F3 oder Strg+F öffnet und schließt das Feld.
+* **Die Ordnerleiste** links – Desktop, Eigene Dateien, Bilder, Musik, Downloads und
+  darunter der Arbeitsplatz mit *allen* Laufwerken, aufklappbar bis in den letzten
+  Unterordner. Das ist die Leiste, die Windows 11 immer offen hat, nur im alten
+  Anstrich; der Knopf *Ordner* in der Symbolleiste schaltet sie ein und aus, so wie
+  XP das auch tat. Gelesen wird immer nur der Zweig, den man aufklappt.
+* **Neue Laufwerke kommen von selbst** – ein USB-Stick steht in der Leiste und im
+  Arbeitsplatz, sobald er steckt, und ist beim Abziehen wieder weg. Windows sagt
+  Bescheid (`WM_DEVICECHANGE`), und für alles, was sich stillschweigend verabschiedet
+  – eine Freigabe, die abreißt –, werden zusätzlich alle vier Sekunden die
+  Laufwerksbuchstaben verglichen. Das kostet einen Aufruf, der keine Platte anfasst.
 * **Der Aufgabenbereich** mit den drei Karten: Datei- und Ordneraufgaben, Andere Orte,
   Details. Die Aufgaben richten sich nach der Auswahl, so wie damals.
 * **Das echte Explorer-Kontextmenü** auf jedem Eintrag – Öffnen, Senden an ▸,
@@ -41,6 +51,8 @@ und die Statusleiste unten.
 * **Anlegen, Umbenennen, Löschen** – gelöscht wird in den Papierkorb, nicht endgültig.
 * **Arbeitsplatz** mit den Laufwerken samt freiem und belegtem Speicher.
 * **Echte Symbole** vom Shell, in der Auflösung, die Windows liefert.
+
+![Die Ordnerleiste mit allen Laufwerken](docs/ordner.png)
 
 ![Die Suche, während sie läuft](docs/suche.png)
 
@@ -84,7 +96,35 @@ alte Datei noch existiert, holt das Programm das beim nächsten Start von selbst
 
 ## Installation
 
-Gebraucht wird das **.NET 8 Desktop Runtime** (oder das SDK zum Selberbauen).
+Unter [Releases](https://github.com/glappa/windows-xp-explorer-win-11/releases) liegen
+zwei Dateien samt SHA-256-Prüfsummen. Beide setzen nichts voraus – kein .NET, kein
+Administrator, nichts außerhalb des eigenen Benutzerkontos.
+
+| Datei | Für wen |
+| --- | --- |
+| `XpExplorer-Setup-x64.exe` | Der übliche Weg. Doppelklick, ein kleiner Assistent, fertig. Legt das Programm nach `%LocalAppData%\Programs\XpExplorer`, auf Wunsch mit Verknüpfung im Startmenü und Windows+E. |
+| `XpExplorer-portable-x64.zip` | Auspacken und starten. Ändert nichts am System. |
+
+Wieder los wird man es über die Programmliste von Windows oder mit
+`XpExplorer.exe --uninstall`; die Einstellungen in `%AppData%\XpExplorerWin11` bleiben
+dabei liegen. Für Skripte gibt es `--install` ohne Rückfragen.
+
+### Warum das Setup so groß ist
+
+Weil es den fertigen Programmordner in sich trägt, statt sich selbst zu kopieren. Eine
+gepackte Einzeldatei muss sich bei **jedem** Start erst auspacken, und das kostet
+messbar:
+
+| Bauart | warmer Start | erster Start |
+| --- | --- | --- |
+| Ordner (was eingerichtet wird) | **452 ms** | 830 ms |
+| gepackte Einzeldatei | 672 ms | 4162 ms |
+
+Gemessen von `Start-Process` bis das Fenster steht, Median aus fünf Läufen.
+ReadyToRun bringt hier übrigens nichts (452 gegen 456 ms) – die Zeit steckt nicht im
+Übersetzen, sondern im Auspacken.
+
+### Selber bauen
 
 ```bash
 git clone https://github.com/glappa/windows-xp-explorer-win-11.git
@@ -94,8 +134,8 @@ git clone https://github.com/glappa/windows-xp-explorer-win-11.git
 dotnet build src/XpExplorer/XpExplorer.csproj -c Release
 ```
 
-Fertige Dateien samt SHA-256-Prüfsummen liegen unter
-[Releases](https://github.com/glappa/windows-xp-explorer-win-11/releases).
+Dafür wird das .NET 8 SDK gebraucht. `release.ps1` baut beide Ausgabedateien,
+`release.ps1 -Publish` legt daraus die GitHub-Ausgabe an.
 
 ## Woher die Maße stammen
 
@@ -121,7 +161,7 @@ Symbole, `SHGetFileInfo` für die Typbezeichnungen.
 
 Das hier ist ein Dateifenster, kein vollständiger Ersatz für den Explorer:
 
-* Kein Ordnerbaum links und kein Ziehen und Ablegen.
+* Kein Ziehen und Ablegen.
 * Kein Ausschneiden und Einfügen über die Zwischenablage – der Umweg führt über das
   echte Kontextmenü, das beides kann.
 * Virtuelle Ordner außer „Arbeitsplatz" (Systemsteuerung, Netzwerkumgebung) werden an
@@ -134,7 +174,6 @@ Das hier ist ein Dateifenster, kein vollständiger Ersatz für den Explorer:
 
 ## Fahrplan
 
-* Ordnerbaum im linken Bereich, umschaltbar wie XPs „Ordner"-Knopf
 * Zwischenablage und Ziehen und Ablegen
 * Weitere Ansichten: Miniaturansicht, Liste, Symbole
 * Bildlaufleisten und Fortschrittsdialoge im Stil der Epoche
@@ -162,4 +201,8 @@ Sizes and colours are measured off a faithful recreation of the shell rather tha
 approximated — the title bar's thirteen gradient stops, the 180 pixel task pane with
 its `#748AFF → #4057D3` background, the card headers at 23 pixels. It reads RetroBar's
 settings so bar, menu and window share one theme, and retro-menu-win11 opens folders
-here when it is installed.
+here when it is installed. The folder pane on the left keeps every drive in sight the
+way the Windows 11 navigation pane does, and a stick that is plugged in turns up on its
+own. Two downloads, a setup and a portable zip, neither of which needs .NET or an
+administrator; the setup carries the finished folder inside it so the installed copy
+starts in 452 ms rather than the 672 ms a self-unpacking single file costs every time.

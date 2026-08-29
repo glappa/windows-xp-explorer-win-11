@@ -6,3 +6,4 @@ publish/
 .vs/
 *.zip
 release/
+payload.zip

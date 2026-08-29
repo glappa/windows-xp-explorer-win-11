@@ -1,8 +1,14 @@
 <#
     Builds the release files and their checksums.
 
-      XpExplorer-x64.exe           self contained, one file, needs nothing installed
-      XpExplorer-portable-x64.zip  framework dependent, needs the .NET 8 Desktop Runtime
+      XpExplorer-Setup-x64.exe     one file, needs nothing installed. It carries the
+                                   finished program folder inside it and lays that
+                                   down in %LocalAppData%\Programs\XpExplorer.
+      XpExplorer-portable-x64.zip  the same folder, to unpack wherever you like.
+
+    Why a folder and not one packed file: a packed one unpacks itself on every start,
+    which costs about 220 ms each time and several seconds on the very first run.
+    Measured on this machine, 456 ms as a folder against 672 ms packed.
 
     -Publish additionally creates the GitHub release and uploads both, with the
     checksums in the notes.
@@ -14,55 +20,62 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Definition
-$project = Join-Path $root 'src\XpExplorer\XpExplorer.csproj'
+$projectDir = Join-Path $root 'src\XpExplorer'
+$project = Join-Path $projectDir 'XpExplorer.csproj'
+$payload = Join-Path $projectDir 'payload.zip'
 $out = Join-Path $root 'release'
 $work = Join-Path $out 'work'
 
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+if (Test-Path $payload) { Remove-Item $payload -Force }
 New-Item -ItemType Directory -Force -Path $out, $work | Out-Null
 
 $version = ([xml](Get-Content $project)).Project.PropertyGroup.Version | Where-Object { $_ }
 if (-not $Tag) { $Tag = "v$version" }
 Write-Host "Version $version, Tag $Tag"
 
-function Publish-Variant([string]$name, [bool]$selfContained) {
-    $dir = Join-Path $work $name
-    $arguments = @(
-        'publish', $project, '-c', 'Release', '-r', 'win-x64', '-o', $dir,
-        '-p:PublishSingleFile=true',
-        '-p:IncludeNativeLibrariesForSelfExtract=true',
-        '-p:DebugType=none',
-        '--self-contained', $(if ($selfContained) { 'true' } else { 'false' })
-    )
-    # compression only applies to a self contained bundle
-    if ($selfContained) { $arguments += '-p:EnableCompressionInSingleFile=true' }
-    Write-Host "  dotnet publish ($name)"
-    & dotnet @arguments | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "publish failed for $name" }
-    return (Join-Path $dir 'XpExplorer.exe')
+# ---------------------------------------------------------------- 1. the program
+Write-Host '  dotnet publish (Programmordner)'
+$appDir = Join-Path $work 'app'
+& dotnet publish $project -c Release -r win-x64 -o $appDir `
+    -p:PublishSingleFile=false -p:DebugType=none --self-contained true -v q --nologo | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
+
+# ---------------------------------------------------------------- 2. portable
+$portable = Join-Path $out 'XpExplorer-portable-x64.zip'
+Copy-Item (Join-Path $root 'README.md') $appDir -Force
+Copy-Item (Join-Path $root 'LICENSE') $appDir -Force
+Compress-Archive -Path (Join-Path $appDir '*') -DestinationPath $portable -Force
+Write-Host '  portable gepackt'
+
+# ---------------------------------------------------------------- 3. setup
+# The setup gets the very same folder as an embedded resource.
+Compress-Archive -Path (Join-Path $appDir '*') -DestinationPath $payload -Force
+Write-Host '  dotnet publish (Setup mit Nutzlast)'
+$setupDir = Join-Path $work 'setup'
+try {
+    & dotnet publish $project -c Release -r win-x64 -o $setupDir `
+        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+        -p:EnableCompressionInSingleFile=true -p:DebugType=none `
+        --self-contained true -v q --nologo | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'setup publish failed' }
+}
+finally {
+    Remove-Item $payload -Force -ErrorAction SilentlyContinue
 }
 
-$standaloneSource = Publish-Variant 'standalone' $true
-$standalone = Join-Path $out 'XpExplorer-x64.exe'
-Copy-Item $standaloneSource $standalone -Force
-
-$portableSource = Publish-Variant 'portable' $false
-$portableDir = Join-Path $work 'portable-zip'
-New-Item -ItemType Directory -Force -Path $portableDir | Out-Null
-Copy-Item $portableSource (Join-Path $portableDir 'XpExplorer.exe') -Force
-Copy-Item (Join-Path $root 'README.md') $portableDir -Force
-Copy-Item (Join-Path $root 'LICENSE') $portableDir -Force
-$portable = Join-Path $out 'XpExplorer-portable-x64.zip'
-Compress-Archive -Path (Join-Path $portableDir '*') -DestinationPath $portable -Force
+$setup = Join-Path $out 'XpExplorer-Setup-x64.exe'
+Copy-Item (Join-Path $setupDir 'XpExplorer.exe') $setup -Force
 
 Remove-Item $work -Recurse -Force
 
+# ---------------------------------------------------------------- 4. checksums
 $lines = @()
-foreach ($file in @($standalone, $portable)) {
+foreach ($file in @($setup, $portable)) {
     $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
     $size = [math]::Round((Get-Item $file).Length / 1MB, 1)
     $lines += "$hash  $(Split-Path $file -Leaf)"
-    Write-Host ("  {0,-30} {1,6} MB  {2}" -f (Split-Path $file -Leaf), $size, $hash)
+    Write-Host ("  {0,-32} {1,6} MB  {2}" -f (Split-Path $file -Leaf), $size, $hash)
 }
 $sums = Join-Path $out 'SHA256SUMS.txt'
 Set-Content -Path $sums -Value $lines -Encoding ASCII
@@ -85,11 +98,16 @@ Ein Dateifenster im Stil von Windows XP fuer Windows 11, passend zu
 
 | Datei | Fuer wen |
 | --- | --- |
-| XpExplorer-x64.exe | Der uebliche Weg. Eine Datei, bringt alles mit, setzt nichts voraus. |
-| XpExplorer-portable-x64.zip | Kleiner, braucht das [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0). |
+| XpExplorer-Setup-x64.exe | Der uebliche Weg. Doppelklick, fertig. Legt das Programm in ``%LocalAppData%\Programs\XpExplorer``, auf Wunsch mit Verknuepfung und Windows+E. Setzt nichts voraus, kein Administrator. |
+| XpExplorer-portable-x64.zip | Auspacken und starten. Aendert nichts am System. |
 
-Nichts wird installiert und nichts am System veraendert; die Einstellungen liegen in
-%AppData%\XpExplorerWin11.
+Beide enthalten dieselben Dateien; das Setup traegt den Ordner nur in sich. Deshalb
+startet auch die eingerichtete Fassung in rund 450 ms statt der 670 ms, die eine
+gepackte Einzeldatei jedes Mal zum Auspacken braucht.
+
+Deinstalliert wird ueber die Programmliste von Windows oder mit
+``XpExplorer.exe --uninstall``. Die Einstellungen liegen in ``%AppData%\XpExplorerWin11``
+und bleiben dabei erhalten.
 
 **Pruefsummen (SHA-256)**
 
@@ -100,7 +118,7 @@ $fence
 Nachrechnen mit:
 
 $fence
-Get-FileHash .\XpExplorer-x64.exe -Algorithm SHA256
+Get-FileHash .\XpExplorer-Setup-x64.exe -Algorithm SHA256
 $fence
 "@
 
@@ -108,6 +126,6 @@ $notesFile = Join-Path $out 'notes.md'
 Set-Content -Path $notesFile -Value $notes -Encoding UTF8
 
 Write-Host "Lege GitHub-Ausgabe $Tag an..."
-& gh release create $Tag $standalone $portable $sums --title "XP Explorer $version" --notes-file $notesFile
+& gh release create $Tag $setup $portable $sums --title "XP Explorer $version" --notes-file $notesFile
 if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }
 Write-Host 'Veroeffentlicht.'

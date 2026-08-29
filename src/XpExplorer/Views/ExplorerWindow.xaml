@@ -36,6 +36,20 @@
             </Button>
         </DataTemplate>
 
+        <!-- one line in the folder pane -->
+        <HierarchicalDataTemplate x:Key="TreeNodeTemplate" ItemsSource="{Binding Children}">
+            <StackPanel Orientation="Horizontal" Margin="0,1">
+                <Image Width="16" Height="16" Margin="0,0,4,0" Source="{Binding Icon}"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+            </StackPanel>
+        </HierarchicalDataTemplate>
+
+        <Style x:Key="TreeNodeItem" TargetType="TreeViewItem">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+        </Style>
+
         <!-- a row in a task pane card -->
         <DataTemplate x:Key="PlaceTemplate">
             <Button Style="{StaticResource TaskLink}" Click="OnPlaceClick" Tag="{Binding}">
@@ -273,6 +287,17 @@
 
                             <Rectangle Width="1" Margin="4,2" Fill="#33000000" />
 
+                            <Button x:Name="FoldersButton" Style="{StaticResource ToolbarButton}"
+                                    Click="OnToggleFolderPane">
+                                <StackPanel Orientation="Horizontal">
+                                    <Image Width="22" Height="22" Source="{StaticResource FoldersIcon}" />
+                                    <TextBlock x:Name="FoldersLabel" VerticalAlignment="Center"
+                                               Margin="4,0,2,0" />
+                                </StackPanel>
+                            </Button>
+
+                            <Rectangle Width="1" Margin="4,2" Fill="#33000000" />
+
                             <Button x:Name="ViewsButton" Style="{StaticResource ToolbarButton}"
                                     Click="OnViewMenu">
                                 <StackPanel Orientation="Horizontal">
@@ -331,6 +356,44 @@
                                           HorizontalScrollBarVisibility="Disabled" Padding="10">
                                 <StackPanel x:Name="Cards" />
                             </ScrollViewer>
+                        </Border>
+
+                        <!-- the folder pane takes the same place when it is switched on -->
+                        <Border x:Name="FolderPane" Grid.Column="0" Visibility="Collapsed"
+                                Width="{DynamicResource TaskPaneWidth}"
+                                Background="{DynamicResource ListBackground}"
+                                BorderBrush="{DynamicResource ColumnHeaderBorder}"
+                                BorderThickness="0,0,1,0">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <Border Grid.Row="0" Padding="6,3"
+                                        Background="{DynamicResource ColumnHeaderBackground}"
+                                        BorderBrush="{DynamicResource ColumnHeaderBorder}"
+                                        BorderThickness="0,0,0,1">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource TabSmallButton}"
+                                                Click="OnToggleFolderPane">
+                                            <Path Data="M 0,0 L 7,7 M 7,0 L 0,7" Stroke="#99000000"
+                                                  StrokeThickness="1.4" />
+                                        </Button>
+                                        <TextBlock x:Name="FolderPaneTitle" FontWeight="Bold"
+                                                   VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Border>
+
+                                <TreeView x:Name="Tree" Grid.Row="1" BorderThickness="0"
+                                          Background="Transparent"
+                                          ItemTemplate="{StaticResource TreeNodeTemplate}"
+                                          ItemContainerStyle="{StaticResource TreeNodeItem}"
+                                          TreeViewItem.Expanded="OnTreeExpanded"
+                                          SelectedItemChanged="OnTreeSelected"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                          VirtualizingStackPanel.IsVirtualizing="False" />
+                            </Grid>
                         </Border>
 
                         <Grid Grid.Column="1" Background="{DynamicResource ListBackground}">

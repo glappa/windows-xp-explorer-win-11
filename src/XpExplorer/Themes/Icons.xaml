@@ -138,6 +138,30 @@
         </DrawingImage.Drawing>
     </DrawingImage>
 
+    <!-- a folder with a branch beside it, for the pane on the left -->
+    <DrawingImage x:Key="FoldersIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#FFF0C060">
+                    <GeometryDrawing.Pen><Pen Brush="#FF9A7020" Thickness="1" /></GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <PathGeometry Figures="M 9,5 L 13,5 L 14.5,7 L 20,7 L 20,17 L 9,17 Z" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#FF7A7A7A">
+                    <GeometryDrawing.Geometry>
+                        <GeometryGroup>
+                            <RectangleGeometry Rect="3,10,1,7" />
+                            <RectangleGeometry Rect="3,11,4,1" />
+                            <RectangleGeometry Rect="3,16,4,1" />
+                            <RectangleGeometry Rect="2,4,3,3" />
+                        </GeometryGroup>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
     <!-- the little green arrow beside the address bar -->
     <DrawingImage x:Key="GoIcon">
         <DrawingImage.Drawing>

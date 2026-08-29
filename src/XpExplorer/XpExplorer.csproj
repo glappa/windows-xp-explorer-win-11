@@ -11,7 +11,7 @@
     <RootNamespace>XpExplorer</RootNamespace>
     <Product>Windows XP Explorer for Windows 11</Product>
     <Company>glappa</Company>
-    <Version>0.1.0</Version>
+    <Version>1.0.0</Version>
     <PlatformTarget>x64</PlatformTarget>
     <ApplicationIcon>Assets\xpexplorer.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -23,6 +23,12 @@
 
   <ItemGroup>
     <Resource Include="Assets\xpexplorer.ico" />
+  </ItemGroup>
+
+  <!-- release.ps1 puts the finished folder here before building the setup;
+       an ordinary build has no such file and simply runs as the program. -->
+  <ItemGroup Condition="Exists('payload.zip')">
+    <EmbeddedResource Include="payload.zip" LogicalName="payload.zip" />
   </ItemGroup>
 
 </Project>

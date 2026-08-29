@@ -26,6 +26,14 @@ namespace XpExplorer.Views
 
         // The search panel builds itself into the task pane, so its boxes are only
         // reachable through the references kept here.
+        // The folder pane is only built when it is first shown, so a window that
+        // never opens it pays nothing for it.
+        private readonly ObservableCollection<TreeNode> _tree = new ObservableCollection<TreeNode>();
+        private DeviceWatcher _devices;
+        private TreeNode _drives;
+        private bool _treeBuilt;
+        private bool _treeSyncing;
+
         private TextBox _searchName;
         private TextBox _searchText;
         private ComboBox _searchScope;
@@ -54,6 +62,12 @@ namespace XpExplorer.Views
             {
                 _handle = new WindowInteropHelper(this).EnsureHandle();
 
+                // A stick that is plugged in should turn up without being asked for.
+                _devices = new DeviceWatcher(this);
+                _devices.Changed += OnDevicesChanged;
+
+                ApplyFolderPane();
+
                 if (locations == null || locations.Length == 0) NewTab(null);
                 else
                     for (int i = 0; i < locations.Length; i++)
@@ -71,6 +85,7 @@ namespace XpExplorer.Views
             MenuTools.Content = Lang.T("MenuTools");
             MenuHelp.Content = Lang.T("MenuHelp");
 
+            FoldersLabel.Text = FolderPaneTitle.Text = Lang.T("Folders");
             BackLabel.Text = Lang.T("Back");
             SearchLabel.Text = Lang.T("Search");
             AddressLabel.Text = Lang.T("Address");
@@ -239,7 +254,7 @@ namespace XpExplorer.Views
         /// Fills a tab from its folder. A tab in the background is read as well, so
         /// its caption and icon are right before anyone looks at it.
         /// </summary>
-        private static void ReadFolder(FolderTab tab)
+        private void ReadFolder(FolderTab tab)
         {
             string location = tab.Nav.Current;
             if (location == null) return;
@@ -247,7 +262,39 @@ namespace XpExplorer.Views
             tab.Entries = FolderReader.Read(location, out string error);
             tab.Error = error;
             tab.Title = FolderReader.DisplayName(location);
-            tab.Icon = ShellIcon.Get(FolderReader.IconTarget(location), 16);
+            LoadTabIcon(tab, location);
+        }
+
+        /// <summary>
+        /// The first icon of a session starts up a good deal of the shell, so it is
+        /// fetched on the icon thread and put in when it arrives. One that has been
+        /// seen before is already in hand and goes straight in.
+        /// </summary>
+        private void LoadTabIcon(FolderTab tab, string location)
+        {
+            string target = FolderReader.IconTarget(location);
+
+            var ready = ShellIcon.Cached(target, 16);
+            if (ready != null)
+            {
+                tab.Icon = ready;
+                return;
+            }
+
+            IconLoader.Enqueue(() =>
+            {
+                var icon = ShellIcon.Get(target, 16);
+                if (icon == null) return;
+
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    tab.Icon = icon;
+                    if (tab != _tab) return;
+
+                    TitleIcon.Source = icon;
+                    AddressIcon.Source = icon;
+                }));
+            });
         }
 
         /// <summary>Puts a tab on screen: listing, captions, toolbar, task pane.</summary>
@@ -285,6 +332,7 @@ namespace XpExplorer.Views
             }
 
             RestoreSelection(tab);
+            SelectInTree(location);
             BuildCards();
             UpdateStatus();
         }
@@ -474,6 +522,104 @@ namespace XpExplorer.Views
         {
             if ((sender as FrameworkElement)?.DataContext is ShellEntry entry)
                 Nav.Go(entry.ParsingName);
+        }
+
+        // ---------------------------------------------------------------- folder pane
+
+        private void OnToggleFolderPane(object sender, RoutedEventArgs e)
+        {
+            AppSettings.Instance.ShowFolderPane = !AppSettings.Instance.ShowFolderPane;
+            AppSettings.Instance.Save();
+            ApplyFolderPane();
+        }
+
+        private void ApplyFolderPane()
+        {
+            bool on = AppSettings.Instance.ShowFolderPane;
+
+            if (on && !_treeBuilt) BuildTree();
+
+            FolderPane.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            TaskPane.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+
+            if (on && _tab != null) SelectInTree(_tab.Nav.Current);
+        }
+
+        private void BuildTree()
+        {
+            _treeBuilt = true;
+
+            foreach (var node in FolderTree.Roots()) _tree.Add(node);
+            _drives = _tree.FirstOrDefault(n => n.IsDrives);
+
+            Tree.ItemsSource = _tree;
+        }
+
+        /// <summary>A node is opened for the first time: read what is really in it.</summary>
+        private void OnTreeExpanded(object sender, RoutedEventArgs e)
+        {
+            if ((e.OriginalSource as TreeViewItem)?.DataContext is not TreeNode node) return;
+            if (node.Filled) return;
+
+            FolderTree.Fill(node);
+        }
+
+        private void OnTreeSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
+        {
+            if (_treeSyncing) return;
+            if (e.NewValue is not TreeNode node || string.IsNullOrEmpty(node.ParsingName)) return;
+
+            Nav.Go(node.ParsingName);
+        }
+
+        /// <summary>
+        /// Marks where we are, but only among the nodes that are already open - the
+        /// pane is not going to unfold half the disk to keep up.
+        /// </summary>
+        private void SelectInTree(string location)
+        {
+            if (!_treeBuilt || string.IsNullOrEmpty(location)) return;
+
+            _treeSyncing = true;
+            try
+            {
+                var match = Find(_tree, location);
+                if (match != null) match.IsSelected = true;
+            }
+            finally
+            {
+                _treeSyncing = false;
+            }
+        }
+
+        private static TreeNode Find(IEnumerable<TreeNode> nodes, string location)
+        {
+            foreach (var node in nodes)
+            {
+                if (string.Equals(node.ParsingName, location, StringComparison.OrdinalIgnoreCase))
+                    return node;
+
+                if (!node.Filled || !node.IsExpanded) continue;
+
+                var deeper = Find(node.Children, location);
+                if (deeper != null) return deeper;
+            }
+
+            return null;
+        }
+
+        /// <summary>A drive has come or gone: put the pane and any drive list right.</summary>
+        private void OnDevicesChanged()
+        {
+            if (_drives != null) FolderTree.Resync(_drives);
+
+            foreach (var tab in _tabs)
+            {
+                if (!FolderReader.IsMyComputer(tab.Nav.Current)) continue;
+
+                ReadFolder(tab);
+                if (tab == _tab) Show(tab);
+            }
         }
 
         // ---------------------------------------------------------------- searching
@@ -1054,9 +1200,14 @@ namespace XpExplorer.Views
             strip.IsCheckable = true;
             strip.IsChecked = AppSettings.Instance.ShowTabStrip;
 
+            var folders = Command(Lang.T("Folders"), () => OnToggleFolderPane(null, null));
+            folders.IsCheckable = true;
+            folders.IsChecked = AppSettings.Instance.ShowFolderPane;
+
             ShowMenu((FrameworkElement)sender,
                 Command(Lang.T("ViewTiles"), () => SetView("Tiles")),
                 Command(Lang.T("ViewDetails"), () => SetView("Details")),
+                folders,
                 strip);
         }
 
@@ -1163,6 +1314,7 @@ namespace XpExplorer.Views
             }
 
             foreach (var tab in _tabs) StopSearch(tab);
+            _devices?.Dispose();
 
             _shellMenu?.Dispose();
             base.OnClosing(e);

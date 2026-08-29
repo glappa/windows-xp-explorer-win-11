@@ -35,6 +35,12 @@ namespace XpExplorer.Services
 
         public bool ShowTaskPane { get; set; } = true;
 
+        /// <summary>
+        /// Show the folder pane on the left instead of the task pane - the drives
+        /// stay in sight the way they do in the file window of Windows 11.
+        /// </summary>
+        public bool ShowFolderPane { get; set; } = false;
+
         public double WindowWidth { get; set; } = 900;
         public double WindowHeight { get; set; } = 620;
 
